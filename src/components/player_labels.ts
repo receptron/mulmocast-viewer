@@ -6,11 +6,21 @@ export const PAUSE_LABEL = { key: 'ui.player.pause', fallback: 'Pause' } as cons
 export const isTranslate = (value: unknown): value is Translate => typeof value === 'function';
 
 // `in` first: a component proxy warns in dev when render reads a property it does not have.
-export const readHostTranslate = (host: object | null | undefined): Translate | undefined => {
-  if (!host || !('$t' in host)) return undefined;
-  const translate: unknown = Reflect.get(host, '$t');
+const readHostMethod = (host: object, name: '$t' | '$te'): Translate | undefined => {
+  if (!(name in host)) return undefined;
+  const method: unknown = Reflect.get(host, name);
   // Called on the host, as the template's `$t(...)` was: a plugin's $t may rely on `this`.
-  return isTranslate(translate) ? (key) => Reflect.apply(translate, host, [key]) : undefined;
+  return isTranslate(method) ? (key) => Reflect.apply(method, host, [key]) : undefined;
+};
+
+export const readHostTranslate = (host: object | null | undefined): Translate | undefined => {
+  if (!host) return undefined;
+  const translate = readHostMethod(host, '$t');
+  if (!translate) return undefined;
+  const hasKey = readHostMethod(host, '$te');
+  if (!hasKey) return translate;
+  // Ask $te first: vue-i18n's $t logs a dev warning for every missing key, $te does not.
+  return (key) => (hasKey(key) === false ? key : translate(key));
 };
 
 const translateOrUndefined = (translate: Translate, key: string): string | undefined => {
