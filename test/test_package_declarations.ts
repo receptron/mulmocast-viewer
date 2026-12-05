@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listedFiles, relativeSpecifiers } from './package_declarations';
+import { dependencyNames, listedFiles, relativeSpecifiers, undeclaredPackages } from './package_declarations';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const builtDeclaration = path.join(repoRoot, 'dist', 'index.d.ts');
@@ -47,6 +47,41 @@ describe('relativeSpecifiers', () => {
   });
 });
 
+describe('undeclaredPackages', () => {
+  const declaration = [
+    "import { DefineComponent } from 'vue';",
+    "import { MulmoViewerData } from '@mulmocast/types';",
+    "import { Deep } from '@mulmocast/types/lib/type';",
+    "import { Other } from 'other-pkg/sub';",
+    "import { Local } from './local';",
+  ].join('\n');
+
+  it('reports bare imports outside the allowed packages, by package name', () => {
+    assert.deepStrictEqual(undeclaredPackages(declaration, ['vue', '@mulmocast/types']), ['other-pkg']);
+  });
+
+  it('reports nothing when every bare import is allowed', () => {
+    assert.deepStrictEqual(undeclaredPackages(declaration, ['vue', '@mulmocast/types', 'other-pkg']), []);
+  });
+
+  it('reports every bare import when nothing is allowed, and nothing for empty text', () => {
+    assert.deepStrictEqual(undeclaredPackages(declaration, []), ['vue', '@mulmocast/types', 'other-pkg']);
+    assert.deepStrictEqual(undeclaredPackages('', []), []);
+  });
+});
+
+describe('dependencyNames', () => {
+  it('returns the keys of dependencies', () => {
+    assert.deepStrictEqual(dependencyNames({ dependencies: { '@mulmocast/types': '1' } }), ['@mulmocast/types']);
+  });
+
+  it('returns nothing for malformed package.json values', () => {
+    [null, undefined, 'x', {}, { dependencies: null }, { dependencies: 'vue' }].forEach((value) => {
+      assert.deepStrictEqual(dependencyNames(value), []);
+    });
+  });
+});
+
 describe('listedFiles', () => {
   it('returns the string entries of files', () => {
     assert.deepStrictEqual(listedFiles({ files: ['dist/a.js', 1, 'dist/index.d.ts'] }), [
@@ -74,6 +109,9 @@ describe('built package (runs after yarn build)', { skip: !existsSync(builtDecla
   it('emits a self-contained dist/index.d.ts that declares the components', () => {
     const declaration = readFileSync(builtDeclaration, 'utf8');
     assert.deepStrictEqual(relativeSpecifiers(declaration), []);
+    // vue is the host's (externalized in vite.lib.ts); everything else must be a dependency.
+    const packageJson: unknown = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+    assert.deepStrictEqual(undeclaredPackages(declaration, ['vue', ...dependencyNames(packageJson)]), []);
     assert.match(declaration, /export declare const MulmoViewer\b/);
   });
 });
