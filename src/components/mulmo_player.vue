@@ -147,9 +147,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, getCurrentInstance } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { cancellableSleep, resolveAspectRatio } from './utils';
-import { playerButtonLabel } from './player_labels';
+import { usePlayPauseLabel } from './use_play_pause_label';
 import {
   determineAudioIsLonger,
   computeVideoVolume,
@@ -286,9 +286,7 @@ const endedEmitted = ref(false);
 const isStopping = ref(false);
 // Show pause icon during beat transitions (isStopping) to avoid play button flash
 const showPauseButton = computed(() => shouldBePlaying.value || isStopping.value);
-// The host may not install vue-i18n, so its $t is optional here.
-const hostTranslate: unknown = getCurrentInstance()?.appContext.config.globalProperties.$t;
-const playPauseLabel = computed(() => playerButtonLabel(showPauseButton.value, hostTranslate));
+const playPauseLabel = usePlayPauseLabel(showPauseButton);
 // AbortController for cancellable sleep in image-only beats (Bug 7)
 let sleepAbortController: AbortController | null = null;
 

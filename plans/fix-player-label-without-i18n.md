@@ -2,29 +2,40 @@
 
 ## Problem
 
-`mulmo_player.vue` calls `$t('ui.player.play' | 'ui.player.pause')` in its template for the
-play/pause button's `aria-label`. `$t` exists only when the host app installs vue-i18n, which
-the package never declares or documents, so the player throws `t.$t is not a function` in a
-host without it (seen in `@mulmocast/slide`'s preview app on 1.0.0).
+`mulmo_player.vue` called `$t('ui.player.play' | 'ui.player.pause')` in its template for the
+play/pause button's `aria-label`. `$t` exists only when the host app installs vue-i18n. The
+package never declares or documents that, so the player throws `t.$t is not a function` in a
+host without it. This was seen in `@mulmocast/slide`'s preview app on 1.0.0.
 
 ## Approach
 
-- New pure module `src/components/player_labels.ts`:
+- `src/components/player_labels.ts` (pure):
   - `playerButtonLabel(showPause, translate)` returns the host translation when `translate` is a
-    function that knows the key, otherwise the English fallback.
-  - "Knows the key" means the result is a non-empty string different from the key, which is what
-    vue-i18n returns for a missing key.
-  - A throwing `translate` falls back as well.
-  - `isTranslate` is a type guard for the value read off the host's global properties.
-- `mulmo_player.vue` reads `$t` once from `getCurrentInstance()?.appContext.config.globalProperties`
-  and binds a `computed` label in all four places. The computed re-evaluates on locale changes
-  because vue-i18n's `$t` reads the reactive locale.
-- Tests: `test/test_player_labels.ts` covers both directions:
-  - no translator
-  - a non-function
-  - a translator that returns the key, an empty string or a non-string, or that throws
-  - a real translation for each state
-  The existing e2e specs, which run with i18n installed, keep asserting `Play` / `Pause`.
+    function that returns a non-empty string different from the key. Otherwise it returns the
+    English fallback. vue-i18n answers a missing key with the key itself, and a throwing
+    translator falls back too.
+  - `readHostTranslate(host)` reads `$t` only when `'$t' in host`, so a component proxy never
+    warns about an undefined property during render.
+- `src/components/use_play_pause_label.ts`: `usePlayPauseLabel(showPause)` returns a `computed`
+  that reads `$t` from the component's own proxy **when evaluated**, not during setup.
+  - Composition-mode vue-i18n (`legacy: false`) puts `$t` on the app's global properties. The
+    proxy falls through to those.
+  - Legacy-mode vue-i18n (`legacy: true`) installs `$t` per component in `beforeCreate`, which
+    runs after setup.
+  - Either way `$t` reads the reactive locale, so the label follows locale changes.
+- `mulmo_player.vue` binds `usePlayPauseLabel(showPauseButton)` in all four places.
+
+## Tests
+
+- `test/test_player_labels.ts` checks the pure function in both directions: no translator, a
+  non-function, the key returned back, an empty or non-string result, a throw, and a real
+  translation for each state.
+- `test/test_play_pause_label_wiring.ts` renders a component through `usePlayPauseLabel` with
+  the real vue-i18n in SSR:
+  - with no plugin
+  - in composition mode, including a locale change and a host without the `ui.player` keys
+  - in legacy mode
+- The existing e2e specs, which run with i18n installed, keep asserting `Play` / `Pause`.
 
 ## Out of scope
 
