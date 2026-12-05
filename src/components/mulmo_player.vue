@@ -21,7 +21,7 @@
         >
           <button
             class="pointer-events-auto w-16 h-16 bg-black/50 hover:bg-black/70 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-            :aria-label="showPauseButton ? $t('ui.player.pause') : $t('ui.player.play')"
+            :aria-label="playPauseLabel"
             @click="showPauseButton ? pauseMedia() : play()"
           >
             <svg v-if="!showPauseButton" class="w-8 h-8 text-white ml-1" fill="currentColor" viewBox="0 0 24 24">
@@ -64,7 +64,7 @@
         >
           <button
             class="pointer-events-auto w-16 h-16 bg-black/50 hover:bg-black/70 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-            :aria-label="showPauseButton ? $t('ui.player.pause') : $t('ui.player.play')"
+            :aria-label="playPauseLabel"
             @click="showPauseButton ? pauseMedia() : play()"
           >
             <svg v-if="!showPauseButton" class="w-8 h-8 text-white ml-1" fill="currentColor" viewBox="0 0 24 24">
@@ -99,7 +99,7 @@
         >
           <button
             class="pointer-events-auto w-16 h-16 bg-black/50 hover:bg-black/70 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-            :aria-label="showPauseButton ? $t('ui.player.pause') : $t('ui.player.play')"
+            :aria-label="playPauseLabel"
             @click="showPauseButton ? pauseMedia() : play()"
           >
             <svg v-if="!showPauseButton" class="w-8 h-8 text-white ml-1" fill="currentColor" viewBox="0 0 24 24">
@@ -118,7 +118,7 @@
         >
           <button
             class="pointer-events-auto w-16 h-16 bg-black/50 hover:bg-black/70 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-            :aria-label="showPauseButton ? $t('ui.player.pause') : $t('ui.player.play')"
+            :aria-label="playPauseLabel"
             @click="showPauseButton ? pauseMedia() : play()"
           >
             <svg v-if="!showPauseButton" class="w-8 h-8 text-white ml-1" fill="currentColor" viewBox="0 0 24 24">
@@ -149,6 +149,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { cancellableSleep, resolveAspectRatio } from './utils';
+import { usePlayPauseLabel } from './use_play_pause_label';
 import {
   determineAudioIsLonger,
   computeVideoVolume,
@@ -285,6 +286,7 @@ const endedEmitted = ref(false);
 const isStopping = ref(false);
 // Show pause icon during beat transitions (isStopping) to avoid play button flash
 const showPauseButton = computed(() => shouldBePlaying.value || isStopping.value);
+const playPauseLabel = usePlayPauseLabel(showPauseButton);
 // AbortController for cancellable sleep in image-only beats (Bug 7)
 let sleepAbortController: AbortController | null = null;
 
