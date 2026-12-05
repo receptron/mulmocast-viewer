@@ -27,7 +27,6 @@ No test suite exists yet.
 - Dual build: app (`vite.app.ts`) and library (`vite.lib.ts`)
 - `src/components/` - Vue components
 - `src/views/` - Page views
-- `src/lib/` - Library types (`ViewerData`, `BundleItem`)
 - `src/index.ts` - Library entry point (exports `MulmoViewer`, `SelectLanguage`, `MulmoViewerHeader`, `BeatGridView`, `BeatListView`)
 - `src/router.ts` - Vue Router configuration
 - `src/i18n.ts` - Internationalization (vue-i18n)
