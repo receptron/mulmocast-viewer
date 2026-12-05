@@ -6,8 +6,12 @@ export const PAUSE_LABEL = { key: 'ui.player.pause', fallback: 'Pause' } as cons
 export const isTranslate = (value: unknown): value is Translate => typeof value === 'function';
 
 // `in` first: a component proxy warns in dev when render reads a property it does not have.
-export const readHostTranslate = (host: object | null | undefined): unknown =>
-  host && '$t' in host ? Reflect.get(host, '$t') : undefined;
+export const readHostTranslate = (host: object | null | undefined): Translate | undefined => {
+  if (!host || !('$t' in host)) return undefined;
+  const translate: unknown = Reflect.get(host, '$t');
+  // Called on the host, as the template's `$t(...)` was: a plugin's $t may rely on `this`.
+  return isTranslate(translate) ? (key) => Reflect.apply(translate, host, [key]) : undefined;
+};
 
 const translateOrUndefined = (translate: Translate, key: string): string | undefined => {
   try {

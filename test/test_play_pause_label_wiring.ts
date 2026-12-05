@@ -11,7 +11,12 @@ const messages = {
   ja: { ui: { player: { play: '再生', pause: '一時停止' } } },
 };
 
-type Rendered = { html: string; label: ComputedRef<string>; showPause: ReturnType<typeof ref<boolean>> };
+type Rendered = {
+  html: string;
+  label: ComputedRef<string>;
+  showPause: ReturnType<typeof ref<boolean>>;
+  vueWarnings: string[];
+};
 
 const renderWithLabel = async (plugin?: Plugin): Promise<Rendered> => {
   const showPause = ref(false);
@@ -24,10 +29,14 @@ const renderWithLabel = async (plugin?: Plugin): Promise<Rendered> => {
     },
   });
   const app = createSSRApp(Player);
+  const vueWarnings: string[] = [];
+  app.config.warnHandler = (message) => {
+    vueWarnings.push(message);
+  };
   if (plugin) app.use(plugin);
   const html = await renderToString(app);
   if (!captured.label) throw new Error('setup did not run');
-  return { html, label: captured.label, showPause };
+  return { html, label: captured.label, showPause, vueWarnings };
 };
 
 describe('usePlayPauseLabel in a host without vue-i18n', () => {
@@ -36,6 +45,11 @@ describe('usePlayPauseLabel in a host without vue-i18n', () => {
     assert.match(html, /aria-label="Play"/);
     showPause.value = true;
     assert.strictEqual(label.value, 'Pause');
+  });
+
+  it('does not make Vue warn about a missing $t', async () => {
+    const { vueWarnings } = await renderWithLabel();
+    assert.deepStrictEqual(vueWarnings, []);
   });
 });
 
@@ -70,15 +84,28 @@ describe('usePlayPauseLabel with vue-i18n in legacy mode', () => {
     assert.match(html, /aria-label="再生"/);
     showPause.value = true;
     assert.strictEqual(label.value, '一時停止');
+    i18n.global.locale = 'en';
+    assert.strictEqual(label.value, 'Pause');
   });
 });
 
 describe('readHostTranslate', () => {
-  it('reads $t only when the host has it', () => {
-    const t = (key: string): string => key;
-    assert.strictEqual(readHostTranslate({ $t: t }), t);
+  it('reads $t only when the host has a function there', () => {
     assert.strictEqual(readHostTranslate({}), undefined);
+    assert.strictEqual(readHostTranslate({ $t: 'not a function' }), undefined);
     assert.strictEqual(readHostTranslate(null), undefined);
     assert.strictEqual(readHostTranslate(undefined), undefined);
+  });
+
+  it('calls $t on the host, for a plugin whose $t relies on this', () => {
+    const host = {
+      prefix: 'host:',
+      $t(this: { prefix: string }, key: string): string {
+        return this.prefix + key;
+      },
+    };
+    const translate = readHostTranslate(host);
+    assert.ok(translate);
+    assert.strictEqual(translate('ui.player.play'), 'host:ui.player.play');
   });
 });
