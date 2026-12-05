@@ -21,12 +21,13 @@ each time the label is evaluated (absent on 0.2.4, which had no host translation
 - Host without vue-i18n: unchanged (`Play`/`Pause`, no Vue warning).
 - Host with the keys: translated, composition and legacy mode, locale change reactive.
 - Host without the keys: `Play`/`Pause`, no intlify warning.
-- Host with the keys only in its `fallbackLocale`: `$te` checks the active locale only, so the
-  built-in English label is shown instead of the host's fallback-locale message.
+- Host with the keys only in its `fallbackLocale`: `$te(key)` without a locale walks the same
+  fallback chain as `$t` (vue-i18n 11), so the host's fallback-locale message is used, as before.
+  Any fallback warning there is the host's own `fallbackWarn` setting.
 
 ## Tests
 
 `test/test_play_pause_label_wiring.ts` captures `console.warn` while rendering with a vue-i18n
 lacking the keys (both modes) and asserts none, plus a locale switch onto a locale that has the
-keys, plus `readHostTranslate` unit cases for `$te` (false / other answers / absent / throws).
+keys, a plain (non-SSR) computed proving `$te`'s reads are tracked, the fallbackLocale case, plus `readHostTranslate` unit cases for `$te` (false / other answers / absent / throws).
 Break-verified: against main's `player_labels.ts` the new cases fail with the intlify warnings.

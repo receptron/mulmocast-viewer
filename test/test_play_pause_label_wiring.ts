@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { createSSRApp, defineComponent, h, ref, type ComputedRef, type Plugin } from 'vue';
+import { computed, createSSRApp, defineComponent, h, ref, type ComputedRef, type Plugin } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { createI18n } from 'vue-i18n';
 import { usePlayPauseLabel } from '../src/components/use_play_pause_label';
@@ -123,6 +123,32 @@ describe('usePlayPauseLabel with vue-i18n lacking the ui.player keys', () => {
       assert.strictEqual(label.value, 'Play now');
     });
     assert.deepStrictEqual(warnings, []);
+  });
+});
+
+describe('host $te and fallbackLocale', () => {
+  const hostPlayerKeys = { ui: { player: { play: 'Play now', pause: 'Hold' } } };
+
+  // A plain computed, not SSR: SSR re-runs a computed on every read, so it cannot show what is tracked.
+  it("re-evaluates when only the host's $te answer changes", () => {
+    const hostHasKeys = ref(false);
+    const host = { $te: (): boolean => hostHasKeys.value, $t: (key: string): string => `host:${key}` };
+    const label = computed(() => playerButtonLabel(false, readHostTranslate(host)));
+    assert.strictEqual(label.value, 'Play');
+    hostHasKeys.value = true;
+    assert.strictEqual(label.value, 'host:ui.player.play');
+  });
+
+  it("uses the host's fallbackLocale translation, as $t did before", async () => {
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'ja',
+      fallbackLocale: 'en',
+      fallbackWarn: false,
+      messages: { ja: {}, en: hostPlayerKeys },
+    });
+    const { html } = await renderWithLabel(i18n);
+    assert.match(html, /aria-label="Play now"/);
   });
 });
 
