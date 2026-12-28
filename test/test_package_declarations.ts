@@ -71,8 +71,13 @@ describe('undeclaredPackages', () => {
 });
 
 describe('dependencyNames', () => {
-  it('returns the keys of dependencies', () => {
+  it('returns the keys of dependencies and peerDependencies', () => {
     assert.deepStrictEqual(dependencyNames({ dependencies: { '@mulmocast/types': '1' } }), ['@mulmocast/types']);
+    assert.deepStrictEqual(dependencyNames({ peerDependencies: { vue: '^3' } }), ['vue']);
+    assert.deepStrictEqual(
+      dependencyNames({ dependencies: { '@mulmocast/types': '1' }, peerDependencies: { vue: '^3' } }),
+      ['@mulmocast/types', 'vue']
+    );
   });
 
   it('returns nothing for malformed package.json values', () => {
@@ -109,9 +114,14 @@ describe('built package (runs after yarn build)', { skip: !existsSync(builtDecla
   it('emits a self-contained dist/index.d.ts that declares the components', () => {
     const declaration = readFileSync(builtDeclaration, 'utf8');
     assert.deepStrictEqual(relativeSpecifiers(declaration), []);
-    // vue is the host's (externalized in vite.lib.ts); everything else must be a dependency.
     const packageJson: unknown = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
-    assert.deepStrictEqual(undeclaredPackages(declaration, ['vue', ...dependencyNames(packageJson)]), []);
+    assert.deepStrictEqual(undeclaredPackages(declaration, dependencyNames(packageJson)), []);
     assert.match(declaration, /export declare const MulmoViewer\b/);
+  });
+
+  it('declares every package that the built module imports', () => {
+    const packageJson: unknown = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+    const builtModule = readFileSync(path.join(repoRoot, 'dist', 'mulmocast-viewer.es.js'), 'utf8');
+    assert.deepStrictEqual(undeclaredPackages(builtModule, dependencyNames(packageJson)), []);
   });
 });
