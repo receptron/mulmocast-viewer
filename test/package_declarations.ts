@@ -29,8 +29,7 @@ export const listedFiles = (packageJson: unknown): string[] => {
   return Array.isArray(files) ? files.filter(isString) : [];
 };
 
-export const dependencyNames = (packageJson: unknown): string[] => {
-  if (!isRecord(packageJson)) return [];
-  const { dependencies } = packageJson;
-  return isRecord(dependencies) ? Object.keys(dependencies) : [];
-};
+const keysOf = (value: unknown): string[] => (isRecord(value) ? Object.keys(value) : []);
+
+export const dependencyNames = (packageJson: unknown): string[] =>
+  isRecord(packageJson) ? [...keysOf(packageJson.dependencies), ...keysOf(packageJson.peerDependencies)] : [];

@@ -10,6 +10,8 @@ npm install mulmocast-viewer
 yarn add mulmocast-viewer
 ```
 
+Vue 3.5 以降が必要です。
+
 ## 使い方
 
 ### 基本的な使用方法
